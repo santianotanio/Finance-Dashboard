@@ -4,6 +4,10 @@ Analysis of a large financial transactions dataset (250,000 rows, Jan 2021 - Jun
 
 The data covers income and expense transactions across 19 categories, 8 accounts, 10 cities and 50 merchants. The Jupyter notebook does the loading, cleaning, aggregation and analysis. `app.py` turns the same data into a filterable dashboard.
 
+## Demo Link
+
+https://finance-dashboard-sitanshusinghgaur.streamlit.app/
+
 ## Dataset
 
 Main file: `data/Finance_dashboard_large_dataset.csv` with the columns Transaction_ID, Date, Account_ID, Transaction_Type, Category, Merchant, Amount_INR, Payment_Method, City, Status, Month, Year, Quarter, Weekday.
