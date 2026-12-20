@@ -5,15 +5,38 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="Family Finance Dashboard", page_icon="💰", layout="wide")
+st.set_page_config(page_title="Family Finance Dashboard", layout="wide")
+
+st.markdown(
+    """
+    <style>
+    [data-testid="stMetric"] {
+        background-color: rgba(128, 128, 128, 0.07);
+        border: 1px solid rgba(128, 128, 128, 0.28);
+        border-radius: 8px;
+        padding: 12px 16px;
+    }
+    [data-testid="stMetricValue"] { font-size: clamp(1.2rem, 1.7vw, 1.8rem); }
+    [data-testid="stMetricValue"] > div {
+        overflow: visible !important;
+        text-overflow: clip !important;
+        white-space: normal !important;
+    }
+    [data-testid="stMetricDelta"] { white-space: normal; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 DATA_FILE = Path(__file__).parent / "data" / "Finance_dashboard_large_dataset.csv"
 
 WEEKDAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
-INCOME_COLOR = "#f8a3c0"
-EXPENSE_COLOR = "#c9a2e8"
-NET_COLOR = "#9fd8dc"
+INCOME_COLOR = "#2FA37A"
+EXPENSE_COLOR = "#3F6FB5"
+NET_COLOR = "#D9A441"
+
+PALETTE = ["#3F6FB5", "#2FA37A", "#D9A441", "#C8553D", "#7E6BC4", "#4BA3C7", "#8E9AAF", "#A5B84A", "#C46A9B", "#5B8C5A", "#E08F4F", "#6C7A89"]
 
 
 @st.cache_data(show_spinner="Loading 250,000 transactions…")
@@ -121,10 +144,10 @@ def barh(d, cat_col="Category", val_col="Amount", color=EXPENSE_COLOR):
     )
 
 
-def pie(d, cat_col="Category", val_col="Amount", colors="pastel1"):
+def pie(d, cat_col="Category", val_col="Amount"):
     return alt.Chart(d).mark_arc(outerRadius=150, innerRadius=65).encode(
         theta=alt.Theta(f"{val_col}:Q", stack=True),
-        color=alt.Color(f"{cat_col}:N", sort=None, scale=alt.Scale(scheme=colors), legend=None),
+        color=alt.Color(f"{cat_col}:N", sort=None, scale=alt.Scale(range=PALETTE), legend=None),
         tooltip=[alt.Tooltip(f"{cat_col}:N", title=cat_col), alt.Tooltip(f"{val_col}:Q", title="Amount (₹)", format=",.0f")],
     )
 
@@ -149,7 +172,7 @@ def chart_heatmap(df):
     return alt.Chart(long).mark_rect().encode(
         x=alt.X("Month_Label:N", sort=label_order, title=None, axis=alt.Axis(labelAngle=-55, labelOverlap=True)),
         y=alt.Y("Category:N", sort=cat_order, title=None),
-        color=alt.Color("Expense:Q", scale=alt.Scale(range=["#fdeaf0", "#f8bbd0", "#ec6a9c", "#d81b60"]), legend=alt.Legend(title="₹", format="~s")),
+        color=alt.Color("Expense:Q", scale=alt.Scale(range=["#A9C4E4", "#6A9BD1", "#3F6FB5", "#1F3F7A"]), legend=alt.Legend(title="₹", format="~s")),
         tooltip=[alt.Tooltip("Category:N"), alt.Tooltip("Month_Label:N", title="Month"), alt.Tooltip("Expense:Q", title="Expense (₹)", format=",.0f")],
     ).interactive()
 
@@ -161,7 +184,7 @@ def chart_daily_rolling(df):
     return alt.Chart(long).mark_line().encode(
         x=alt.X("Date:T", title=None),
         y=alt.Y("Amount:Q", axis=money_axis("Expense (INR)")),
-        color=alt.Color("Type:N", scale=alt.Scale(domain=["Daily Expense", "30-Day Average"], range=["#d0d6df", EXPENSE_COLOR])),
+        color=alt.Color("Type:N", scale=alt.Scale(domain=["Daily Expense", "30-Day Average"], range=["#8E9AAF", EXPENSE_COLOR])),
         tooltip=[alt.Tooltip("Date:T", title="Date", format="%d %b %Y"), alt.Tooltip("Type:N"), alt.Tooltip("Amount:Q", title="Amount (₹)", format=",.0f")],
     ).interactive()
 
@@ -236,7 +259,7 @@ def chart_top_categories_over_time(df):
     return alt.Chart(long).mark_line(size=1.6).encode(
         x=alt.X("Month_Date:T", title=None, axis=month_axis()),
         y=alt.Y("Amount:Q", axis=money_axis("Amount (INR)")),
-        color=alt.Color("Category:N", scale=alt.Scale(scheme="pastel1"), legend=alt.Legend(columns=2, symbolLimit=15)),
+        color=alt.Color("Category:N", scale=alt.Scale(range=PALETTE[:10]), legend=alt.Legend(columns=2, symbolLimit=15)),
         tooltip=[alt.Tooltip("Month_Date:T", title="Month", format="%B %Y"), alt.Tooltip("Category:N"), alt.Tooltip("Amount:Q", title="Amount (₹)", format=",.0f")],
     ).interactive()
 
@@ -244,10 +267,10 @@ def chart_top_categories_over_time(df):
 def chart_status(df):
     d = df["Status"].value_counts().reset_index()
     d.columns = ["Status", "Transactions"]
-    return pie(d, "Status", val_col="Transactions", colors="pastel2")
+    return pie(d, "Status", val_col="Transactions")
 
 
-st.sidebar.title("💰 Finance Dashboard")
+st.sidebar.title("Finance Dashboard")
 
 DEFAULTS = {
     "nav": "Overview",
@@ -260,14 +283,14 @@ DEFAULTS = {
     "status": None,
 }
 
-if st.sidebar.button("↺ Reset all filters"):
+if st.sidebar.button("Reset all filters"):
     for k, v in DEFAULTS.items():
         st.session_state[k] = v
 
 st.sidebar.divider()
 nav = st.sidebar.radio("Navigate", ["Overview", "Spending", "Income", "Trends", "Budget Planner", "Transactions", "Insights"], key="nav")
 
-st.sidebar.header("🔎 Filters")
+st.sidebar.header("Filters")
 
 preset = st.sidebar.selectbox("Quick range", ["All time", "Last 12 months", "Last 6 months", "Last 90 days", "Custom"], key="preset")
 
@@ -309,7 +332,7 @@ fdf = ffilter(ld)
 exp_df = fdf[fdf["Is_Expense"]]
 inc_df = fdf[fdf["Is_Income"]]
 
-st.title("💰 Family Finance Dashboard")
+st.title("Family Finance Dashboard")
 st.caption(f"Showing {len(fdf):,} of {len(ld):,} transactions • {date_from.date()} → {min(date_to, ld['Date'].max()).date()}")
 
 if fdf.empty:
@@ -397,7 +420,7 @@ elif nav == "Spending":
     l2, r2 = st.columns(2)
     with l2:
         st.subheader("By Payment Method")
-        st.altair_chart(pie(pm, "Payment_Method", colors="pastel2"), width="stretch")
+        st.altair_chart(pie(pm, "Payment_Method"), width="stretch")
     with r2:
         st.subheader("By Day of Week")
         st.altair_chart(chart_weekday(exp_df), width="stretch")
@@ -419,7 +442,7 @@ elif nav == "Spending":
     l5, r5 = st.columns(2)
     with l5:
         st.subheader("Average Expense by Category")
-        st.altair_chart(barh(avg_cat, color="#c9a2e8"), width="stretch")
+        st.altair_chart(barh(avg_cat, color=EXPENSE_COLOR), width="stretch")
     with r5:
         st.subheader("Expense Count by Category")
         st.altair_chart(barh_count(freq_cat), width="stretch")
@@ -547,7 +570,7 @@ elif nav == "Budget Planner":
         x=alt.X("Amount:Q", axis=money_axis("Amount (INR)")),
         y=alt.Y("Category:N", sort=comp_order, title=None),
         xOffset=alt.XOffset("Type:N"),
-        color=alt.Color("Type:N", scale=alt.Scale(domain=["Budget", "Spent"], range=[NET_COLOR, INCOME_COLOR])),
+        color=alt.Color("Type:N", scale=alt.Scale(domain=["Budget", "Spent"], range=[NET_COLOR, EXPENSE_COLOR])),
         tooltip=[alt.Tooltip("Category:N"), alt.Tooltip("Type:N"), alt.Tooltip("Amount:Q", title="Amount (₹)", format=",.0f")],
     ), width="stretch")
     overs = []
@@ -563,7 +586,7 @@ elif nav == "Budget Planner":
         if over:
             overs.append((cat, spent, budget, pct))
         with cols[i % 3]:
-            st.markdown(f"**{cat}** {'🔴' if over else '🟢'}")
+            st.markdown(f"**{cat}** {':red[Over budget]' if over else ':green[Within budget]'}")
             st.caption(f"Spent  {fmt_rup(spent)} / {fmt_rup(budget)}  ({pct * 100:.0f}%)" if budget > 0 else "No budget set")
             st.progress(min(pct, 1.0) if budget > 0 else 0.0)
         i += 1
@@ -576,7 +599,7 @@ elif nav == "Budget Planner":
     if overs:
         st.error(f"{len(overs)} category(ies) over budget in {month_label}: " + ", ".join(f"{c} ({p * 100:.0f}%)" for c, s, b, p in overs))
     else:
-        st.success(f"All categories within budget in {month_label}. 🎉")
+        st.success(f"All categories within budget in {month_label}.")
 
 elif nav == "Transactions":
     q25 = exp_df.nlargest(25, "Amount_INR")[["Date", "Merchant", "Category", "Payment_Method", "City", "Amount_INR"]].copy()
@@ -623,7 +646,7 @@ elif nav == "Transactions":
         "Amount_INR": st.column_config.NumberColumn("Amount (₹)", format="₹ %,.0f"),
     }, hide_index=True, width="stretch", height=450)
     st.download_button(
-        "⬇ Download filtered data as CSV",
+        "Download filtered data as CSV",
         data=fdf.drop(columns=["Is_Income", "Is_Expense", "Month_Date", "Month_Label"]).to_csv(index=False),
         file_name="filtered_transactions.csv",
         mime="text/csv",
@@ -635,22 +658,22 @@ elif nav == "Insights":
     payment_sum = exp_df.groupby("Payment_Method")["Amount_INR"].sum().sort_values(ascending=False)
     weekday_sum = exp_df.groupby("Weekday")["Amount_INR"].sum().reindex(WEEKDAY_ORDER, fill_value=0)
     bullets = [
-        f"- 🏠 **{cat_sum.index[0]}** is your biggest expense at **{fmt_rup(cat_sum.iloc[0])}** ({cat_sum.iloc[0] / total_expense * 100:.1f}% of all spending).",
-        f"- 🛒 Your top merchant is **{merchant_sum.index[0]}** — {fmt_rup(merchant_sum.iloc[0])} ({merchant_sum.iloc[0] / total_expense * 100:.1f}% of spending).",
-        f"- 💳 Most payments flow through **{payment_sum.index[0]}** ({fmt_rup(payment_sum.iloc[0])}, {payment_sum.iloc[0] / total_expense * 100:.1f}%).",
-        f"- 🏙️ **{exp_df.groupby('City')['Amount_INR'].sum().idxmax()}** has the highest city spending.",
-        f"- 📅 Weekends account for **{(weekday_sum['Saturday'] + weekday_sum['Sunday']) / total_expense * 100:.1f}%** of spending (weekday round-out: {(weekday_sum['Monday'] + weekday_sum['Tuesday'] + weekday_sum['Wednesday'] + weekday_sum['Thursday'] + weekday_sum['Friday']) / total_expense * 100:.1f}%).",
-        f"- 💰 Overall savings rate is **{savings_rate:.1f}%**.",
+        f"- **{cat_sum.index[0]}** is your biggest expense at **{fmt_rup(cat_sum.iloc[0])}** ({cat_sum.iloc[0] / total_expense * 100:.1f}% of all spending).",
+        f"- Your top merchant is **{merchant_sum.index[0]}** — {fmt_rup(merchant_sum.iloc[0])} ({merchant_sum.iloc[0] / total_expense * 100:.1f}% of spending).",
+        f"- Most payments flow through **{payment_sum.index[0]}** ({fmt_rup(payment_sum.iloc[0])}, {payment_sum.iloc[0] / total_expense * 100:.1f}%).",
+        f"- **{exp_df.groupby('City')['Amount_INR'].sum().idxmax()}** has the highest city spending.",
+        f"- Weekends account for **{(weekday_sum['Saturday'] + weekday_sum['Sunday']) / total_expense * 100:.1f}%** of spending (weekday round-out: {(weekday_sum['Monday'] + weekday_sum['Tuesday'] + weekday_sum['Wednesday'] + weekday_sum['Thursday'] + weekday_sum['Friday']) / total_expense * 100:.1f}%).",
+        f"- Overall savings rate is **{savings_rate:.1f}%**.",
     ]
     if len(mdf) >= 2:
         best = mdf["Savings_Rate"].idxmax()
         worst = mdf["Savings_Rate"].idxmin()
-        bullets.append(f"- 🏆 Best savings month: **{pd.Timestamp(best).strftime('%B %Y')}** ({mdf.loc[best, 'Savings_Rate']:.1f}%). Weakest: **{pd.Timestamp(worst).strftime('%B %Y')}** ({mdf.loc[worst, 'Savings_Rate']:.1f}%).")
+        bullets.append(f"- Best savings month: **{pd.Timestamp(best).strftime('%B %Y')}** ({mdf.loc[best, 'Savings_Rate']:.1f}%). Weakest: **{pd.Timestamp(worst).strftime('%B %Y')}** ({mdf.loc[worst, 'Savings_Rate']:.1f}%).")
         prev, last = mdf.iloc[-2], mdf.iloc[-1]
-        direction = "📈 rising" if last["Net"] >= prev["Net"] else "📉 falling"
-        bullets.append(f"- 🔄 Latest net cash flow is **{direction}**: {fmt_rup(prev['Net'])} → {fmt_rup(last['Net'])} month-over-month.")
+        direction = "rising" if last["Net"] >= prev["Net"] else "falling"
+        bullets.append(f"- Latest net cash flow is **{direction}**: {fmt_rup(prev['Net'])} → {fmt_rup(last['Net'])} month-over-month.")
     big = exp_df.nlargest(1, "Amount_INR").iloc[0]
-    bullets.append(f"- 💸 Largest single expense: **₹{big['Amount_INR']:,.0f}** at **{big['Merchant']}** on {pd.Timestamp(big['Date']).strftime('%d %b %Y')}.")
+    bullets.append(f"- Largest single expense: **₹{big['Amount_INR']:,.0f}** at **{big['Merchant']}** on {pd.Timestamp(big['Date']).strftime('%d %b %Y')}.")
     st.markdown("\n".join(bullets))
     st.divider()
     top10 = cat_sum.head(10).reset_index()
